@@ -18,6 +18,9 @@ namespace FileStorage
                 options.UseNpgsql(builder.Configuration.GetConnectionString("DefaultConnection"))
             );
 
+            // Scaffold-DbContext "Host=localhost;Port=5432;Database=fileStorage;Username=postgres;Password=postgres" Npgsql.EntityFrameworkCore.PostgreSQL -OutputDir Models -ContextDir Data -Context FileStorageContext -NoOnConfiguring -Force
+            // Scaffold-DbContext "Host=localhost;Database=fileStorage;Username=postgres;Password=postgres" Npgsql.EntityFrameworkCore.PostgreSQL -OutputDir Models -ContextDir Data -NoOnConfiguring -Force
+
             builder.Services.AddControllers();
 
             builder.Services.AddIdentity<ApplicationUser, IdentityRole>(
