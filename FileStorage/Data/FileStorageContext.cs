@@ -26,21 +26,21 @@ public partial class FileStorageContext : DbContext
 
     public virtual DbSet<Folder> Folders { get; set; }
 
-    public virtual DbSet<Foldersfile> Foldersfiles { get; set; }
-
-    public virtual DbSet<Foldersfolder> Foldersfolders { get; set; }
+    public virtual DbSet<FoldersFile> FoldersFiles { get; set; }
 
     public virtual DbSet<Promocode> Promocodes { get; set; }
 
     public virtual DbSet<Purchase> Purchases { get; set; }
 
+    public virtual DbSet<RevokedToken> RevokedTokens { get; set; }
+
     public virtual DbSet<Storage> Storages { get; set; }
 
     public virtual DbSet<Subscription> Subscriptions { get; set; }
 
-    public virtual DbSet<Usersfile> Usersfiles { get; set; }
+    public virtual DbSet<UserSubscription> UserSubscriptions { get; set; }
 
-    public virtual DbSet<Usersubscription> Usersubscriptions { get; set; }
+    public virtual DbSet<UsersFile> UsersFiles { get; set; }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -124,15 +124,53 @@ public partial class FileStorageContext : DbContext
                 .HasForeignKey(d => d.StorageId)
                 .OnDelete(DeleteBehavior.ClientSetNull)
                 .HasConstraintName("folders_storage_id_fkey");
+
+            entity.HasMany(d => d.ExternalFolders).WithMany(p => p.InteriorFolders)
+                .UsingEntity<Dictionary<string, object>>(
+                    "FoldersFolder",
+                    r => r.HasOne<Folder>().WithMany()
+                        .HasForeignKey("ExternalFolderId")
+                        .OnDelete(DeleteBehavior.ClientSetNull)
+                        .HasConstraintName("folders_folders_external_folder_id_fkey"),
+                    l => l.HasOne<Folder>().WithMany()
+                        .HasForeignKey("InteriorFolderId")
+                        .OnDelete(DeleteBehavior.ClientSetNull)
+                        .HasConstraintName("folders_folders_interior_folder_id_fkey"),
+                    j =>
+                    {
+                        j.HasKey("ExternalFolderId", "InteriorFolderId").HasName("folders_folders_pkey");
+                        j.ToTable("folders_folders");
+                        j.IndexerProperty<int>("ExternalFolderId").HasColumnName("external_folder_id");
+                        j.IndexerProperty<int>("InteriorFolderId").HasColumnName("interior_folder_id");
+                    });
+
+            entity.HasMany(d => d.InteriorFolders).WithMany(p => p.ExternalFolders)
+                .UsingEntity<Dictionary<string, object>>(
+                    "FoldersFolder",
+                    r => r.HasOne<Folder>().WithMany()
+                        .HasForeignKey("InteriorFolderId")
+                        .OnDelete(DeleteBehavior.ClientSetNull)
+                        .HasConstraintName("folders_folders_interior_folder_id_fkey"),
+                    l => l.HasOne<Folder>().WithMany()
+                        .HasForeignKey("ExternalFolderId")
+                        .OnDelete(DeleteBehavior.ClientSetNull)
+                        .HasConstraintName("folders_folders_external_folder_id_fkey"),
+                    j =>
+                    {
+                        j.HasKey("ExternalFolderId", "InteriorFolderId").HasName("folders_folders_pkey");
+                        j.ToTable("folders_folders");
+                        j.IndexerProperty<int>("ExternalFolderId").HasColumnName("external_folder_id");
+                        j.IndexerProperty<int>("InteriorFolderId").HasColumnName("interior_folder_id");
+                    });
         });
 
-        modelBuilder.Entity<Foldersfile>(entity =>
+        modelBuilder.Entity<FoldersFile>(entity =>
         {
-            entity.HasKey(e => e.FolderFileId).HasName("foldersfiles_pkey");
+            entity.HasKey(e => e.FolderFileId).HasName("folders_files_pkey");
 
-            entity.ToTable("foldersfiles");
+            entity.ToTable("folders_files");
 
-            entity.HasIndex(e => new { e.FolderId, e.FileId }, "foldersfiles_folder_id_file_id_key").IsUnique();
+            entity.HasIndex(e => new { e.FolderId, e.FileId }, "folders_files_folder_id_file_id_key").IsUnique();
 
             entity.Property(e => e.FolderFileId).HasColumnName("folder_file_id");
             entity.Property(e => e.DateOfLastUsage).HasColumnName("date_of_last_usage");
@@ -141,25 +179,15 @@ public partial class FileStorageContext : DbContext
             entity.Property(e => e.Filename).HasColumnName("filename");
             entity.Property(e => e.FolderId).HasColumnName("folder_id");
 
-            entity.HasOne(d => d.File).WithMany(p => p.Foldersfiles)
+            entity.HasOne(d => d.File).WithMany(p => p.FoldersFiles)
                 .HasForeignKey(d => d.FileId)
                 .OnDelete(DeleteBehavior.ClientSetNull)
-                .HasConstraintName("foldersfiles_file_id_fkey");
+                .HasConstraintName("folders_files_file_id_fkey");
 
-            entity.HasOne(d => d.Folder).WithMany(p => p.Foldersfiles)
+            entity.HasOne(d => d.Folder).WithMany(p => p.FoldersFiles)
                 .HasForeignKey(d => d.FolderId)
                 .OnDelete(DeleteBehavior.ClientSetNull)
-                .HasConstraintName("foldersfiles_folder_id_fkey");
-        });
-
-        modelBuilder.Entity<Foldersfolder>(entity =>
-        {
-            entity.HasKey(e => new { e.ExternalFolderId, e.InteriorFolderId }).HasName("foldersfolders_pkey");
-
-            entity.ToTable("foldersfolders");
-
-            entity.Property(e => e.ExternalFolderId).HasColumnName("external_folder_id");
-            entity.Property(e => e.InteriorFolderId).HasColumnName("interior_folder_id");
+                .HasConstraintName("folders_files_folder_id_fkey");
         });
 
         modelBuilder.Entity<Promocode>(entity =>
@@ -174,9 +202,9 @@ public partial class FileStorageContext : DbContext
             entity.Property(e => e.Discount)
                 .HasPrecision(5, 2)
                 .HasColumnName("discount");
-            entity.Property(e => e.EndDate).HasColumnName("end_date");
             entity.Property(e => e.Promocode1).HasColumnName("promocode");
-            entity.Property(e => e.StartDate).HasColumnName("start_date");
+            entity.Property(e => e.PromocodeEnd).HasColumnName("promocode_end");
+            entity.Property(e => e.PromocodeStart).HasColumnName("promocode_start");
             entity.Property(e => e.Usages).HasColumnName("usages");
         });
 
@@ -196,12 +224,22 @@ public partial class FileStorageContext : DbContext
 
             entity.HasOne(d => d.Promocode).WithMany(p => p.Purchases)
                 .HasForeignKey(d => d.PromocodeId)
-                .HasConstraintName("purchases_promocode_id_fkey");
+                .HasConstraintName("fk_purchases_promocode");
 
             entity.HasOne(d => d.User).WithMany(p => p.Purchases)
                 .HasForeignKey(d => d.UserId)
                 .OnDelete(DeleteBehavior.ClientSetNull)
-                .HasConstraintName("purchases_user_id_fkey");
+                .HasConstraintName("fk_purchases_user");
+        });
+
+        modelBuilder.Entity<RevokedToken>(entity =>
+        {
+            entity.HasKey(e => e.Jti).HasName("revoked_tokens_pkey");
+
+            entity.ToTable("revoked_tokens");
+
+            entity.Property(e => e.Jti).HasColumnName("jti");
+            entity.Property(e => e.TokenDeadDate).HasColumnName("token_dead_date");
         });
 
         modelBuilder.Entity<Storage>(entity =>
@@ -219,7 +257,7 @@ public partial class FileStorageContext : DbContext
             entity.HasOne(d => d.User).WithOne(p => p.Storage)
                 .HasForeignKey<Storage>(d => d.UserId)
                 .OnDelete(DeleteBehavior.ClientSetNull)
-                .HasConstraintName("storage_user_id_fkey");
+                .HasConstraintName("fk_storage_user");
         });
 
         modelBuilder.Entity<Subscription>(entity =>
@@ -238,11 +276,42 @@ public partial class FileStorageContext : DbContext
             entity.Property(e => e.SubscriptionStorageLimit).HasColumnName("subscription_storage_limit");
         });
 
-        modelBuilder.Entity<Usersfile>(entity =>
+        modelBuilder.Entity<UserSubscription>(entity =>
         {
-            entity.HasKey(e => e.FileId).HasName("usersfiles_pkey");
+            entity.HasKey(e => e.UserSubscriptionId).HasName("user_subscription_pkey");
 
-            entity.ToTable("usersfiles");
+            entity.ToTable("user_subscription");
+
+            entity.HasIndex(e => e.PurchaseId, "user_subscription_purchase_id_key").IsUnique();
+
+            entity.Property(e => e.UserSubscriptionId).HasColumnName("user_subscription_id");
+            entity.Property(e => e.EndDate).HasColumnName("end_date");
+            entity.Property(e => e.PurchaseId).HasColumnName("purchase_id");
+            entity.Property(e => e.StartDate).HasColumnName("start_date");
+            entity.Property(e => e.SubscriptionId).HasColumnName("subscription_id");
+            entity.Property(e => e.UserId).HasColumnName("user_id");
+
+            entity.HasOne(d => d.Purchase).WithOne(p => p.UserSubscription)
+                .HasForeignKey<UserSubscription>(d => d.PurchaseId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("user_subscription_purchase_id_fkey");
+
+            entity.HasOne(d => d.Subscription).WithMany(p => p.UserSubscriptions)
+                .HasForeignKey(d => d.SubscriptionId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("user_subscription_subscription_id_fkey");
+
+            entity.HasOne(d => d.User).WithMany(p => p.UserSubscriptions)
+                .HasForeignKey(d => d.UserId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("user_subscription_user_id_fkey");
+        });
+
+        modelBuilder.Entity<UsersFile>(entity =>
+        {
+            entity.HasKey(e => e.FileId).HasName("users_files_pkey");
+
+            entity.ToTable("users_files");
 
             entity.Property(e => e.FileId).HasColumnName("file_id");
             entity.Property(e => e.DateOfLastUsage).HasColumnName("date_of_last_usage");
@@ -253,37 +322,6 @@ public partial class FileStorageContext : DbContext
             entity.Property(e => e.Path).HasColumnName("path");
             entity.Property(e => e.Type).HasColumnName("type");
             entity.Property(e => e.Weight).HasColumnName("weight");
-        });
-
-        modelBuilder.Entity<Usersubscription>(entity =>
-        {
-            entity.HasKey(e => e.UserSubscriptionId).HasName("usersubscription_pkey");
-
-            entity.ToTable("usersubscription");
-
-            entity.HasIndex(e => e.PurchaseId, "usersubscription_purchase_id_key").IsUnique();
-
-            entity.Property(e => e.UserSubscriptionId).HasColumnName("user_subscription_id");
-            entity.Property(e => e.EndDate).HasColumnName("end_date");
-            entity.Property(e => e.PurchaseId).HasColumnName("purchase_id");
-            entity.Property(e => e.StartDate).HasColumnName("start_date");
-            entity.Property(e => e.SubscriptionId).HasColumnName("subscription_id");
-            entity.Property(e => e.UserId).HasColumnName("user_id");
-
-            entity.HasOne(d => d.Purchase).WithOne(p => p.Usersubscription)
-                .HasForeignKey<Usersubscription>(d => d.PurchaseId)
-                .OnDelete(DeleteBehavior.ClientSetNull)
-                .HasConstraintName("usersubscription_purchase_id_fkey");
-
-            entity.HasOne(d => d.Subscription).WithMany(p => p.Usersubscriptions)
-                .HasForeignKey(d => d.SubscriptionId)
-                .OnDelete(DeleteBehavior.ClientSetNull)
-                .HasConstraintName("usersubscription_subscription_id_fkey");
-
-            entity.HasOne(d => d.User).WithMany(p => p.Usersubscriptions)
-                .HasForeignKey(d => d.UserId)
-                .OnDelete(DeleteBehavior.ClientSetNull)
-                .HasConstraintName("usersubscription_user_id_fkey");
         });
 
         OnModelCreatingPartial(modelBuilder);

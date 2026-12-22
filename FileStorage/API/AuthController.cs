@@ -11,6 +11,7 @@ using System.Security.Claims;
 using System.Text;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.EntityFrameworkCore;
+using FileStorage.Services;
 
 namespace FileStorage.API
 {
@@ -23,13 +24,17 @@ namespace FileStorage.API
         private readonly IWebHostEnvironment _env;
         private readonly IConfiguration _configuration;
         private readonly RoleManager<AspNetUser> _roleManager;
-        public AuthController(FileStorageContext context, UserManager<AspNetUser> manager, IConfiguration configuration, RoleManager<AspNetUser> roleManager, IWebHostEnvironment env)
+        private readonly IToken _tokenService;
+
+        public AuthController(FileStorageContext context, UserManager<AspNetUser> manager, 
+            IConfiguration configuration, RoleManager<AspNetUser> roleManager, IWebHostEnvironment env, IToken tokenService)
         {
             _context = context;
             _manager = manager;
             _configuration = configuration;
             _roleManager = roleManager;
             _env = env;
+            _tokenService = tokenService;
         }
 
         [HttpPost("register")]
@@ -64,7 +69,10 @@ namespace FileStorage.API
 
                     await _context.SaveChangesAsync();
 
-                    var guid = Guid.NewGuid().ToString();
+                    string guid = Guid.NewGuid().ToString();
+                    if (await _tokenService.Exists(guid))
+                        guid = await _tokenService.generateJTI();
+
                     var claims = new List<Claim> {
                         new Claim(JwtRegisteredClaimNames.Sub, user.UserName),
                         new Claim(JwtRegisteredClaimNames.Jti, guid),
@@ -108,9 +116,13 @@ namespace FileStorage.API
         public async Task<IActionResult> Login([FromBody] LoginDto dto)
         {
             var user = await _manager.FindByEmailAsync(dto.email);
-            if (user != null && await _manager.CheckPasswordAsync(user, dto.password))
+
+            if (user == null || await _manager.CheckPasswordAsync(user, dto.password))
             {
                 var guid = Guid.NewGuid().ToString();
+                if (await _tokenService.Exists(guid))
+                    guid = await _tokenService.generateJTI();
+
                 // https://datatracker.ietf.org/doc/html/rfc7519#section-4
                 var claims = new List<Claim> {
                     new Claim(JwtRegisteredClaimNames.Sub, user.UserName),
@@ -174,8 +186,16 @@ namespace FileStorage.API
         [Authorize]
         public async Task<IActionResult> Logout()
         {
-            var jti = User.Claims.FirstOrDefault(c => c.Type == "jti");
+            await _tokenService.AddToBlackList(User.Claims);
+            await using var transaction = await _context.Database.BeginTransactionAsync();
+            try
+            { 
+                // дорабоать
+            }
+            catch (Exception ex)
+            {
 
+            }
             return Ok();
         }
     }

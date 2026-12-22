@@ -13,9 +13,9 @@ public partial class Promocode
 
     public int Usages { get; set; }
 
-    public DateTime StartDate { get; set; }
+    public DateTime PromocodeStart { get; set; }
 
-    public DateTime EndDate { get; set; }
+    public DateTime PromocodeEnd { get; set; }
 
     public virtual ICollection<Purchase> Purchases { get; set; } = new List<Purchase>();
 }

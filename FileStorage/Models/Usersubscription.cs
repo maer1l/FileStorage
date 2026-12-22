@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace FileStorage.Models;
 
-public partial class Usersubscription
+public partial class UserSubscription
 {
     public int UserSubscriptionId { get; set; }
 

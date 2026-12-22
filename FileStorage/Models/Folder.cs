@@ -15,9 +15,13 @@ public partial class Folder
 
     public DateTime DateOfLoading { get; set; }
 
-    public DateTime DateOfLastUsage { get; set; }
+    public DateTime? DateOfLastUsage { get; set; }
 
-    public virtual ICollection<Foldersfile> Foldersfiles { get; set; } = new List<Foldersfile>();
+    public virtual ICollection<FoldersFile> FoldersFiles { get; set; } = new List<FoldersFile>();
 
     public virtual Storage Storage { get; set; } = null!;
+
+    public virtual ICollection<Folder> ExternalFolders { get; set; } = new List<Folder>();
+
+    public virtual ICollection<Folder> InteriorFolders { get; set; } = new List<Folder>();
 }

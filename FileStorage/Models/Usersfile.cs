@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace FileStorage.Models;
 
-public partial class Usersfile
+public partial class UsersFile
 {
     public int FileId { get; set; }
 
@@ -17,11 +17,11 @@ public partial class Usersfile
 
     public DateTime DateOfLoading { get; set; }
 
-    public DateTime DateOfLastUsage { get; set; }
+    public DateTime? DateOfLastUsage { get; set; }
 
     public bool Encrypted { get; set; }
 
     public bool NeedEncryption { get; set; }
 
-    public virtual ICollection<Foldersfile> Foldersfiles { get; set; } = new List<Foldersfile>();
+    public virtual ICollection<FoldersFile> FoldersFiles { get; set; } = new List<FoldersFile>();
 }

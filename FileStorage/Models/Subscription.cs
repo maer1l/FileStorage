@@ -13,5 +13,5 @@ public partial class Subscription
 
     public long SubscriptionStorageLimit { get; set; }
 
-    public virtual ICollection<Usersubscription> Usersubscriptions { get; set; } = new List<Usersubscription>();
+    public virtual ICollection<UserSubscription> UserSubscriptions { get; set; } = new List<UserSubscription>();
 }

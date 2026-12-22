@@ -47,7 +47,7 @@ public partial class AspNetUser
 
     public virtual Storage? Storage { get; set; }
 
-    public virtual ICollection<Usersubscription> Usersubscriptions { get; set; } = new List<Usersubscription>();
+    public virtual ICollection<UserSubscription> UserSubscriptions { get; set; } = new List<UserSubscription>();
 
     public virtual ICollection<AspNetRole> Roles { get; set; } = new List<AspNetRole>();
 }

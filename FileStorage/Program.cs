@@ -1,9 +1,11 @@
 using FileStorage.Data;
 using FileStorage.Models;
+using FileStorage.Services;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
+using StackExchange.Redis;
 using System.Text;
 
 namespace FileStorage
@@ -18,7 +20,15 @@ namespace FileStorage
                 options.UseNpgsql(builder.Configuration.GetConnectionString("DefaultConnection"))
             );
 
-            // Scaffold-DbContext "Host=localhost;Port=5432;Database=fileStorage;Username=postgres;Password=postgres" Npgsql.EntityFrameworkCore.PostgreSQL -OutputDir Models -ContextDir Data -Context FileStorageContext -NoOnConfiguring -Force
+            builder.Services.AddSingleton<IConnectionMultiplexer>(_ =>
+            {
+                return ConnectionMultiplexer.Connect(builder.Configuration.GetConnectionString("DefaultConnection")!);
+            });
+
+            builder.Services.AddSingleton<IToken, TokenService>();
+
+            // Scaffold-DbContext "Host=localhost;Port=5432;Database=fileStorage;Username=postgres;Password=postgres" Npgsql.EntityFrameworkCore.PostgreSQL -OutputDir Models -ContextDir Data -Context FileStorageContext -NoOnConfiguring -Force -Tables revoked_tokens
+            // Scaffold-DbContext "Host=10.211.55.2;Port=5432;Database=fileStorage;Username=postgres;Password=postgres" Npgsql.EntityFrameworkCore.PostgreSQL -OutputDir Models -ContextDir Data -Context FileStorageContext -NoOnConfiguring -Force
             // Scaffold-DbContext "Host=localhost;Database=fileStorage;Username=postgres;Password=postgres" Npgsql.EntityFrameworkCore.PostgreSQL -OutputDir Models -ContextDir Data -NoOnConfiguring -Force
 
             builder.Services.AddControllers();
@@ -41,6 +51,18 @@ namespace FileStorage
                 option.DefaultChallengeScheme = JwtBearerDefaults.AuthenticationScheme;
                 option.DefaultScheme = JwtBearerDefaults.AuthenticationScheme;
             }).AddJwtBearer(options => {
+                options.Events = new JwtBearerEvents
+                {
+                    OnTokenValidated = async context =>
+                    {
+                        IToken service = context.HttpContext.RequestServices.GetRequiredService<IToken>();
+                        if(await service.Exists(context.Principal.Claims))
+                        {
+                            context.Fail("Token has been revoked");
+                        }
+                    }
+                };
+
                 options.SaveToken = true;
                 options.RequireHttpsMetadata = true;
                 options.TokenValidationParameters = new TokenValidationParameters()

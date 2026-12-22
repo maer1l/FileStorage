@@ -19,5 +19,5 @@ public partial class Purchase
 
     public virtual AspNetUser User { get; set; } = null!;
 
-    public virtual Usersubscription? Usersubscription { get; set; }
+    public virtual UserSubscription? UserSubscription { get; set; }
 }
