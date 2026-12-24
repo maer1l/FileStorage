@@ -1,17 +1,18 @@
 ﻿using FileStorage.Data;
 using FileStorage.DTO;
 using FileStorage.Models;
+using FileStorage.Services;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Text;
-using Microsoft.AspNetCore.Authentication;
-using Microsoft.EntityFrameworkCore;
-using FileStorage.Services;
 
 namespace FileStorage.API
 {
@@ -23,11 +24,11 @@ namespace FileStorage.API
         private readonly UserManager<AspNetUser> _manager;
         private readonly IWebHostEnvironment _env;
         private readonly IConfiguration _configuration;
-        private readonly RoleManager<AspNetUser> _roleManager;
+        private readonly RoleManager<AspNetRole> _roleManager;
         private readonly IToken _tokenService;
 
         public AuthController(FileStorageContext context, UserManager<AspNetUser> manager, 
-            IConfiguration configuration, RoleManager<AspNetUser> roleManager, IWebHostEnvironment env, IToken tokenService)
+            IConfiguration configuration, RoleManager<AspNetRole> roleManager, IWebHostEnvironment env, IToken tokenService)
         {
             _context = context;
             _manager = manager;
@@ -117,7 +118,7 @@ namespace FileStorage.API
         {
             var user = await _manager.FindByEmailAsync(dto.email);
 
-            if (user == null || await _manager.CheckPasswordAsync(user, dto.password))
+            if (user != null && await _manager.CheckPasswordAsync(user, dto.password))
             {
                 var guid = Guid.NewGuid().ToString();
                 if (await _tokenService.Exists(guid))
@@ -163,40 +164,61 @@ namespace FileStorage.API
         }
 
         [Authorize]
+        [HttpPost("changeUsername")]
         public async Task<IActionResult> ChangeUsername([FromBody] string dto)
         {
             AspNetUser user = await _manager.GetUserAsync(User);
+            var result = await _manager.SetUserNameAsync(user, dto);
+            if(result.Succeeded)
+                return Ok();
 
-            user.UserName = dto;
-            await _context.SaveChangesAsync();
-
-            return Ok();
+            return StatusCode(500);
         }
 
         [Authorize]
+        [HttpPost("changePassword")]
         public async Task<IActionResult> ChangePassword([FromBody] ChangePasswordDto dto)
         {
             AspNetUser user = await _manager.GetUserAsync(User);
-            await _manager.ChangePasswordAsync(user, dto.oldPassword, dto.newPassword);
-            await _context.SaveChangesAsync();
+            var result = await _manager.ChangePasswordAsync(user, dto.oldPassword, dto.newPassword);
+            if (result.Succeeded)
+                return Ok();
 
-            return Ok();
+            return StatusCode(500);
         }
 
         [Authorize]
+        [HttpPost("logout")]
         public async Task<IActionResult> Logout()
         {
-            await _tokenService.AddToBlackList(User.Claims);
+            IEnumerable<Claim> claims = User.Claims;
             await using var transaction = await _context.Database.BeginTransactionAsync();
             try
-            { 
-                // дорабоать
+            {
+                RevokedToken revokedToken = new RevokedToken();
+                if (claims.Any(c => c.Type == "jti") && long.TryParse(claims.First(c => c.Type == "exp").Value, out long dt))
+                {
+                    string jti = claims.First(c => c.Type == "jti").Value;
+                    DateTime expirationDate = DateTimeOffset.FromUnixTimeSeconds(dt).UtcDateTime;
+                    if (!string.IsNullOrEmpty(jti) && expirationDate > DateTime.UtcNow)
+                    {
+                        revokedToken.Jti = jti;
+                        revokedToken.TokenDeadDate = expirationDate;
+
+                        _context.RevokedTokens.Add(revokedToken);
+                        await _context.SaveChangesAsync();
+                        await transaction.CommitAsync();
+                        await _tokenService.AddToBlackList(claims);
+                        return Ok();
+                    }
+                }
             }
             catch (Exception ex)
             {
-
+                await transaction.RollbackAsync();
+                return StatusCode(500);
             }
-            return Ok();
+            return StatusCode(500);
         }
     }
 }
